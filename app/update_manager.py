@@ -289,7 +289,9 @@ class Manager:
             transaction=dict(files=files,new=new,previous_version=self.current);atomic(self.state/'transaction.json',transaction);os.sync()
             self.publish('OS UPDATE',30);os_started=True
             self.run(['apt-get','update'],900)
-            self.run(['apt-get','-y','--no-remove','-o','Dpkg::Options::=--force-confold','dist-upgrade'],3600)
+            # Allow dependency additions, but hold replacements that require removals.
+            # A camera-library transition must not block an application update.
+            self.run(['apt-get','-y','--with-new-pkgs','--no-remove','-o','Dpkg::Options::=--force-confold','upgrade'],3600)
             self.publish('INSTALLING',75)
             with tarfile.open(package) as archive:
                 for member in archive:

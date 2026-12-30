@@ -98,6 +98,7 @@ def finish_frame(p):
 def formatted(value,key=''):
     if key=='midi_target' and isinstance(value,str) and value.startswith('GROUP '):
         index=int(value.split()[1]);return 'GROUP '+chr(65+index%8)+(str(index//8+1) if index>=8 else '')
+    if key=='midi_program':return f'{value:03d}' if value else 'OFF'
     if type(value) is bool:return 'ON' if value else 'OFF'
     if key in ('note','root','key_lo','key_hi','edit_note','edit_input') and isinstance(value,(int,float)):return note_name(int(value))
     if key in ('gain','aux1_level','aux2_level','input_gain'):

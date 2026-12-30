@@ -8,7 +8,7 @@ Maschine+ also needs an external Pi and must be in Controller mode.
 
 ## Before you begin
 
-You need a Raspberry Pi 4 or 5, its power supply, an SD card of at least 8 GB,
+You need a Raspberry Pi 4 or 5, its power supply, an SD card of at least 16 GB,
 a supported controller, and an audio device for headphones or speakers.
 On MK3 / Maschine+, the built-in audio interface can be your audio device: use
 the controller’s headphones or line outputs. Mikro / MK1 / MK2 need a separate
@@ -21,10 +21,12 @@ Use a spare SD card: writing the image erases the card you choose.
 
 ## Prepare the SD card on your computer
 
-1. Download the `.img.xz` file and `SHA256SUMS` from the
-   [current beta release](https://github.com/photogeen/machinista/releases/tag/v0.1.0-beta.19).
+1. Download the Pi 4/5 exFAT `.img.xz` and its `.sha256` file from the
+   [current beta release](https://github.com/photogeen/machinista/releases/tag/v0.1.0-beta.23).
    The public image includes Machinista Synth sounds, but no drum sample pack
-   or third-party plug-ins. Private tester editions list their extras separately.
+   or third-party plug-ins. Private tester editions list their extras separately. The current image
+   reserves 10 GiB for Linux and Machinista updates. First boot assigns the rest
+   of the card to the shared exFAT volume.
 2. Open Raspberry Pi Imager. Choose **Use custom** and select the `.img.xz` file.
    You can use the compressed file directly.
 3. Choose your SD card. Check that it is the card you intend to erase.
@@ -32,7 +34,7 @@ Use a spare SD card: writing the image erases the card you choose.
    usernames, passwords or Wi-Fi details in Imager's customization dialog.
 5. Write the card and let Imager finish its verification. Eject the card safely.
 
-`SHA256SUMS` contains file checksums: these let you check that a downloaded file
+The checksum lets you check that the downloaded image
 is complete and unchanged. Imager's verification separately checks the written
 card. If you are unsure about checking a checksum, use a trusted download and
 always let the card verification finish.
@@ -42,8 +44,8 @@ always let the card verification finish.
 1. With the Pi powered off, insert the card and connect the controller by USB.
    Connect your audio device and headphones or speakers. Connect any HAT only
    while power is disconnected.
-2. Power the Pi. Allow about two minutes on the first start. It may restart once
-   while preparing the card. The controller should then show Machinista.
+2. Power the Pi. Allow a few minutes on the first start while it prepares the
+   exFAT data partition. The controller should then show Machinista.
 3. Choose **AUTO** for the audio interface in Settings > AUDIO > INTERFACE, or
    choose your connected device. Set a comfortable listening volume. Your
    controller manual shows the exact settings buttons for your model.
@@ -83,9 +85,16 @@ technical access; it starts disabled and is not needed for normal music making.
 
 ## Keep your work safe
 
-Save projects and download backups through the WebUI. Keep the boot SD card in
-place while the Pi is running. To move samples, use the browser page or a USB drive.
-Shut down through System > Power or the WebUI before disconnecting power.
+Save projects and back up your data regularly. Shut down through System > Power
+or the WebUI before removing the SD card or disconnecting power. After the first
+boot of the exFAT image, macOS and Windows can open the **MACHINISTA** volume.
+Copy audio into `Samples/Library`. Copy complete folders from `Sample Kits` to
+keep their samples, previews, artwork and metadata together. `Projects` holds
+project files and their collected assets. `Exports` holds exports saved to SD.
+
+To switch from an older image, back up your samples, projects and Sample Kits
+before flashing. The previous image stores kits in `presets/Groups` on the
+Pi's Linux partition. The WebUI and USB storage also support transfers.
 Never remove or attach a HAT while powered.
 
 ## Later updates
@@ -94,7 +103,8 @@ Use System / WebUI > Updates for an existing installation. **Beta** offers the
 testing versions; **Release** offers a stable release when one is available.
 An empty Release channel does not mean an update has been installed. Stop
 playback and recording before installing an update. Back up important projects.
-You do not need to write a new SD card for each normal update.
+Normal updates work with the existing card. To switch a card with the old Linux
+layout to the exFAT layout, back up your data and flash the exFAT image.
 
 ## If you cannot hear anything
 

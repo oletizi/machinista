@@ -18,8 +18,14 @@ from app.autosampler import AutoSampler
 from app.presets import preset_snapshot,prepare_preset_state
 
 
+def control_socket(root):
+    shared_samples=Path(root,'samples').is_mount()
+    directory='cache' if shared_samples or os.environ.get('MACHINISTA_HANDHELD')=='r36s' else 'samples'
+    return Path(root)/directory/'.sound-control.sock'
+
+
 def request(root,operation,**values):
-    path=Path(root)/'samples/.sound-control.sock'
+    path=control_socket(root)
     with socket.socket(socket.AF_UNIX) as client:
         client.settimeout(8);client.connect(str(path));client.sendall(json.dumps(dict(operation=operation,**values)).encode()+b'\n')
         with client.makefile('rb') as stream:raw=stream.readline(2*1024**2)
@@ -33,7 +39,7 @@ class SoundRuntime:
         self.root=Path(root);self.app=app;self.audio=audio;self.midi=midi;self.library=SoundLibrary(root)
         self.pool=ThreadPoolExecutor(max_workers=1,thread_name_prefix='sound-assets',initializer=worker_priority);self.auto=AutoSampler(root,app,audio,midi,self.pool,self.library)
         self.requests=queue.Queue(8);self.stop=threading.Event();self.future=None;self.future_kind='SAVE';self.load_context=None;self.pending_load=None;self.barrier=None;self.job={'state':'IDLE'};self.snapshot={};self.next_snapshot=0;self.context_key=None;self.context_body={}
-        self.path=self.root/'samples/.sound-control.sock'
+        self.path=control_socket(root)
         if self.path.exists():
             if not stat.S_ISSOCK(self.path.lstat().st_mode) or self.path.lstat().st_uid!=os.getuid():raise ValueError('Invalid Sound runtime socket.')
             self.path.unlink()

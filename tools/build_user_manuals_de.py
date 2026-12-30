@@ -14,7 +14,7 @@ WORDS={
 '22 October 2026':'22. Oktober 2026',
 '24 October 2026':'24. Oktober 2026',
 '27 October 2026':'27. Oktober 2026',
-'8 November 2026':'8. November 2026',
+'20 November 2026':'20. November 2026',
 ' / continued':' / Fortsetzung',
 'Workflows, controls and illustrated screen reference':'Arbeitsabläufe, Bedienung und bebilderte Displayübersicht',
 'Contents':'Inhalt',
@@ -58,7 +58,7 @@ def tr(text):
         text=text.replace('Pad config / keyboard True / ','PAD CONFIG / KEYBOARD / Seite ')
 
     # Case-converted headers/footers are drawn directly onto the canvas.
-    if text=='User Manual  |  0.1.0-beta.19  |  English':return 'Bedienungsanleitung  |  0.1.0-beta.19  |  Deutsch'
+    if text=='User Manual  |  0.1.0-beta.22  |  English':return 'Bedienungsanleitung  |  0.1.0-beta.22  |  Deutsch'
     for english,german in WORDS.items():
         if text==english.upper():return german.upper()
     if text.startswith('Screen atlas / '):return text.replace('Screen atlas / ','Displayübersicht / ',1)
@@ -82,7 +82,7 @@ class GermanManual(base.Manual):
         self.path=base.OUT/f'Machinista_{"Mikro_MK1" if device=="mikro" else device.upper()}_User_Manual_DE.pdf'
         self.c=base.canvas.Canvas(str(self.path),pagesize=(base.W,base.H),pageCompression=1)
         self.c.setTitle('Machinista - '+self.name+' Bedienungsanleitung')
-        self.c.setAuthor('Machinista');self.c.setSubject('Deutsche Bedienungsanleitung und Displayübersicht | 0.1.0-beta.19')
+        self.c.setAuthor('Machinista');self.c.setSubject('Deutsche Bedienungsanleitung und Displayübersicht | 0.1.0-beta.22')
         from reportlab.pdfbase.pdfdoc import PDFString
         self.c._doc.Catalog.Lang=PDFString('de-DE')
         self.c=LocalizedCanvas(self.c)
@@ -120,6 +120,7 @@ if __name__=='__main__':
     # The same source labels choose the same chapter-specific screenshots.
     catalog=json.loads((base.ASSETS/'catalog.json').read_text()) if (base.ASSETS/'catalog.json').exists() else base.render_assets()
     required={label for ch in base.CH for supplement in ch.get('supplements',[]) for label in supplement.get('figures',[])}
+    required.update(label for ch in base.CH for supplement in ch.get('supplements',[]) for labels in supplement.get('figures_by_device',{}).values() for label in labels)
     if not required.issubset({item['label'] for item in catalog}):catalog=base.render_assets()
     report=[base.build(GermanManual,device,catalog) for device in ('mikro','mk1','mk2','mk3')]
     (base.ASSETS/'build-report-de.json').write_text(json.dumps(report,indent=2))

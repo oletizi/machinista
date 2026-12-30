@@ -100,10 +100,23 @@ class UpdaterTests(unittest.TestCase):
  def test_success_updates_app_and_os_preserves_all_user_data(self):
   self.check();self.install();self.assertEqual(self.m.phase,'COMPLETE');self.assertTrue(self.m.reboot_required)
   self.assertEqual(self.calls[0][0],'runuser');self.assertEqual(self.calls[1],['systemctl','stop','machinista.service'])
-  self.assertIn(['apt-get','update'],self.calls);self.assertIn('dist-upgrade',self.calls[4])
+  self.assertIn(['apt-get','update'],self.calls);self.assertEqual(self.calls[4],['apt-get','-y','--with-new-pkgs','--no-remove','-o','Dpkg::Options::=--force-confold','upgrade'])
   for f,data in self.files.items():self.assertEqual((self.root/f).read_bytes(),data)
   for f in ('config/settings.json','projects/current.json','samples/keep.wav','presets/custom.json'):self.assertEqual((self.root/f).read_bytes(),('original:'+f).encode())
   self.assertFalse((self.state/'transaction.json').exists());self.assertEqual(self.m.current,self.feed['version'])
+ def test_camera_library_replacement_can_be_held_without_blocking_app_update(self):
+  def apt_transition(args,timeout):
+   self.calls.append(args)
+   if args[0]=='apt-get':
+    if 'dist-upgrade' in args:raise subprocess.CalledProcessError(100,args,output='libcamera0.7 removal is disabled')
+    if 'upgrade' in args:
+     self.assertIn('--no-remove',args);self.assertIn('--with-new-pkgs',args)
+     return SimpleNamespace(stdout='29 upgraded, 0 newly installed, 0 to remove and 3 not upgraded.')
+   return SimpleNamespace(stdout='success')
+  self.m.run=apt_transition;self.check();self.install()
+  self.assertEqual(self.m.phase,'COMPLETE')
+  self.assertEqual((self.root/'app/branding.py').read_bytes(),self.files['app/branding.py'])
+  self.assertEqual((self.root/'samples/keep.wav').read_bytes(),b'original:samples/keep.wav')
  def test_failed_restart_rolls_back_code_but_keeps_user_data(self):
   def fail():raise ValueError('new application failed')
   self.check();self.m.healthy=fail;self.install();self.assertEqual(self.m.phase,'ERROR')

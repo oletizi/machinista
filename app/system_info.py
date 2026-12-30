@@ -40,7 +40,9 @@ def read_resources(root, sources, previous=None, proc=Path('/proc')):
     except (OSError, ValueError, KeyError):
         pass
     disks = []
-    for name, path in [('SD CARD', Path(root))] + [(s.name, s.path) for s in sources if s.name != 'SD CARD']:
+    root = Path(root)
+    samples = root / 'samples'
+    for name, path in [('SD CARD', samples if samples.is_mount() else root)] + [(s.name, s.path) for s in sources if s.name != 'SD CARD']:
         try:
             if not path.is_dir():continue
             usage = shutil.disk_usage(path)

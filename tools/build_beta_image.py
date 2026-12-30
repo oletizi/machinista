@@ -13,7 +13,17 @@ import subprocess
 import sys
 import tarfile
 
-VERSION='0.1.0-beta.19'
+VERSION='0.1.0-beta.23'
+
+def image_boot_cmdline(text, *, shared_sd):
+ # Raspberry Pi OS handles `resize` in the initramfs, before our first-boot
+ # service can create the data partition in the unallocated tail of the disk.
+ removed = ('init=', 'systemd.run=', 'systemd.run_success_action=',
+            'systemd.unit=', 'ds=nocloud', 'cfg80211.ieee80211_regdom=')
+ words = [word for word in text.split()
+          if not word.startswith(removed) and not (shared_sd and word == 'resize')]
+ words.append('cfg80211.ieee80211_regdom=DE')
+ return ' '.join(words) + '\n'
 
 def main():
  root=Path(sys.argv[1]).resolve();payload=Path(sys.argv[2]).resolve();profile_id=sys.argv[3] if len(sys.argv)>3 else 'standard'
@@ -26,7 +36,7 @@ def main():
  try:
   run('apt-get','update','-qq')
   run('env','DEBIAN_FRONTEND=noninteractive','apt-get','upgrade','-y','--with-new-pkgs','--no-remove','-o','Dpkg::Options::=--force-confold')
-  run('env','DEBIAN_FRONTEND=noninteractive','apt-get','install','-y','--no-install-recommends','ffmpeg','python3-venv','rubberband-cli','fdisk','openssh-server','libasound2t64','liblilv-0-0','libhidapi-hidraw0','libusb-1.0-0','libstdc++6','bluez','alsa-utils','python3-dbus','python3-gi','python3-libgpiod','python3-pil','fonts-dejavu-core','samba','smbclient','dnsmasq-base','avahi-daemon','network-manager')
+  run('env','DEBIAN_FRONTEND=noninteractive','apt-get','install','-y','--no-install-recommends','ffmpeg','python3-venv','rubberband-cli','fdisk','openssh-server','libasound2t64','liblilv-0-0','libhidapi-hidraw0','libusb-1.0-0','libstdc++6','bluez','alsa-utils','python3-dbus','python3-gi','python3-libgpiod','python3-pil','fonts-dejavu-core','samba','smbclient','dnsmasq-base','avahi-daemon','network-manager','exfatprogs')
  finally:
   if old is None:policy.unlink(missing_ok=True)
   else:policy.write_bytes(old)
@@ -82,8 +92,15 @@ def main():
   if unit.name=='machinista-updater.service' and not updates:continue
   text=unit.read_text()
   if profile_id=='pi3b-sampler':text=text.replace('Wants=machinista-lv2.service\n','').replace('After=sound.target machinista-lv2.service','After=sound.target').replace('After=network.target machinista-media.service machinista-lv2.service','After=network.target machinista-media.service')
-  if unit.name!='machinista-firstboot.service':text=text.replace('[Unit]','[Unit]\nRequires=machinista-firstboot.service\nAfter=machinista-firstboot.service',1)
+  if unit.name not in ('machinista-firstboot.service','machinista-sd-data.service'):text=text.replace('[Unit]','[Unit]\nRequires=machinista-firstboot.service\nAfter=machinista-firstboot.service',1)
   (root/'etc/systemd/system'/unit.name).write_text(text)
+ if profile_id=='standard':
+  shutil.copy2(app/'tools/sd_data.py',manager.parent/'sd_data.py')
+  for name in ('machinista','machinista-web','machinista-updater','smbd'):
+   dropin=root/'etc/systemd/system'/f'{name}.service.d';dropin.mkdir(exist_ok=True)
+   shutil.copy2(app/'deploy/machinista-sd-data.conf',dropin/'sd-data.conf')
+ else:
+  (root/'etc/systemd/system/machinista-sd-data.service').unlink(missing_ok=True)
  for rule in (app/'deploy').glob('*.rules'):shutil.copy2(rule,root/'etc/udev/rules.d'/rule.name)
  run('systemctl','enable','machinista-firstboot',*(['machinista-lv2'] if profile_id=='standard' else []),'machinista-power','machinista','machinista-web','machinista-network','machinista-media','machinista-bluetooth','smbd','avahi-daemon','NetworkManager')
  if updates:run('systemctl','enable','machinista-updater')
@@ -125,9 +142,8 @@ def main():
  (root/'var/lib/dbus/machine-id').symlink_to('/etc/machine-id')
  (root/'var/lib/samba/private').mkdir(mode=0o700,parents=True,exist_ok=True)
  cmdline=root/'boot/firmware/cmdline.txt'
- words=[w for w in cmdline.read_text().split() if not w.startswith(('init=','systemd.run=','systemd.run_success_action=','systemd.unit=','ds=nocloud','cfg80211.ieee80211_regdom='))]
- words.append('cfg80211.ieee80211_regdom=DE');cmdline.write_text(' '.join(words)+'\n')
- # Firstboot expands the newly flashed card, not this build VM's disks.
+ cmdline.write_text(image_boot_cmdline(cmdline.read_text(), shared_sd=profile_id=='standard'))
+ # First boot prepares the storage on the newly flashed card.
  assert not (root/'var/lib/machinista/initialized').exists()
  assert not list((root/'etc/NetworkManager/system-connections').iterdir())
  assert not list((root/'etc/ssh').glob('ssh_host_*'))

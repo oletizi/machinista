@@ -131,7 +131,7 @@ class ProjectManager:
 
     def reset_project(self,project=None):
         from app.model import new_project
-        self.project_generation+=1;self.automation_restore()
+        self.project_generation+=1;self.midi_program_project+=1;self.automation_restore()
         self.project=new_project() if project is None else project
         self.playing=self.recording=False
         self.group=self.pad=self.pattern=self.scene=0
