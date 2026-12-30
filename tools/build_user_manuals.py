@@ -31,9 +31,23 @@ from app.ui_inventory import WORKFLOWS
 
 OUT=ROOT/'output/pdf'; ASSETS=ROOT/'tmp/pdfs/manual-assets'
 OUT.mkdir(parents=True,exist_ok=True);ASSETS.mkdir(parents=True,exist_ok=True)
-FONT='/System/Library/Fonts/Supplemental/'
-for name,file in [('Manual','Arial.ttf'),('ManualBold','Arial Bold.ttf'),('ManualItalic','Arial Italic.ttf')]:
-    pdfmetrics.registerFont(TTFont(name,FONT+file))
+FONT_SETS=(
+    ('Arial.ttf','Arial Bold.ttf','Arial Italic.ttf'),
+    ('LiberationSans-Regular.ttf','LiberationSans-Bold.ttf','LiberationSans-Italic.ttf'),
+)
+configured_font_dir=os.environ.get('MACHINISTA_MANUAL_FONT_DIR')
+font_dirs=[Path(configured_font_dir).expanduser()] if configured_font_dir else [
+    Path('/System/Library/Fonts/Supplemental'),
+    Path('/usr/share/fonts/truetype/liberation2'),
+    Path('/usr/share/fonts/truetype/liberation'),
+    Path('/usr/share/fonts/liberation-sans'),
+]
+fonts=next((tuple(folder/name for name in names) for folder in font_dirs for names in FONT_SETS
+            if all((folder/name).is_file() for name in names)),None)
+if fonts is None:
+    raise SystemExit('Install Arial or Liberation Sans, or set MACHINISTA_MANUAL_FONT_DIR to their font folder.')
+for name,file in zip(('Manual','ManualBold','ManualItalic'),fonts):
+    pdfmetrics.registerFont(TTFont(name,str(file)))
 pdfmetrics.registerFontFamily('Manual',normal='Manual',bold='ManualBold',italic='ManualItalic',boldItalic='ManualBold')
 W,H=595.276,841.89; M=44; CW=W-2*M
 INK=HexColor('#29231e');ACCENT=HexColor('#b84b00');MUTED=HexColor('#6b5a4e');PALE=HexColor('#fff2e6');LINE=HexColor('#e4cdb9')
@@ -192,7 +206,7 @@ chapter('Slice automatically or on a grid',['CHOP'],
  steps=['Open SAMPLING > SLICE. Choose the required MODE and set its parameters. The waveform and slice count update for that choice.',
  'Set BPM to AUTO when the inferred tempo is useful, or MANUAL when you know the source tempo. Use ADJUST half/double for a tempo that is interpreted at the wrong musical multiple.',
  'Audition the slices with the pads. Enter EDIT to refine a cut before applying it. Use APPL.TO when you want to choose another Group or a specific Sound target.'],
- notes=[('A reversible plan','Cuts are range metadata while you work. APPLY turns the plan into playable assignments. Changing an automatic split configuration can regenerate the cut plan, so save important work before trying a different slicing strategy.'),
+ notes=[('A reversible plan','Cuts are range metadata while you work. APPLY turns the plan into playable assignments. After mapping slices inside a Sound, manual slice edits update the playable zones immediately. Changing an automatic split configuration can regenerate the cut plan, so save important work before trying a different slicing strategy.'),
  ('Tempo is source information','The slice BPM describes the source loop and generated Pattern interpretation. It does not mean the source recording was made at the project tempo.')])
 
 chapter('Manual live chopping and Slice Edit',['CHOP'],
@@ -261,9 +275,9 @@ chapter('Mute, solo, selection and duplication',['MUTE','SELECT'],
 chapter('Scenes and Song arrangement',['SCENE','SONG'],
  'A Scene recalls one Pattern reference per Group. Song is an ordered list of Scenes. Repeating a Scene repeats those references; editing a shared Pattern changes every place that uses it.',
  steps=['Create Patterns in the relevant Groups. Select a Scene, then choose each Group Pattern that belongs in that Scene. Leave a clip empty when the Group should not play.',
- 'Select another Scene and build a variation. During playback the Perform Grid determines when a requested Scene change takes effect.',
+ 'Select another Scene and build a variation. During playback the Perform Grid determines when the Scene changes. RETRIGGER defaults to OFF, so the new Scene keeps the current beat position. With RETRIGGER set to ON, it starts from the beginning.',
  either('Open SCENE, hold SHIFT and use the SONG action. PROJECT is the neighbouring utility action.','Hold NAVIGATE and use SONG. Release NAVIGATE after the Song destination is highlighted.'),
- 'Select a Scene before opening Song. INSERT (F1 / display button 1) inserts that Scene at the selected Song position. Turn the selection encoder to move through entries. PLAY (F2 / button 2) toggles Song playback; DELETE (F3 / button 3) removes an entry after confirmation.'],
+ 'Select a Scene before opening Song. INSERT (F1 / display button 1) inserts that Scene after the selected entry and moves the selection to the new entry. Hold SHIFT with INSERT to insert before the selected entry. Turn the selection encoder to move through entries. PLAY (F2 / button 2) toggles Song playback; DELETE (F3 / button 3) removes an entry after confirmation.'],
  notes=[('Scene length','An automatic Scene length follows its active Patterns; an explicit Scene length can override it. Patterns can have different lengths and loop within a longer Scene.'),
  ('Make a variation independent','Duplicating a Scene does not necessarily make its Patterns independent. Use the unique/copy workflow when the variation must have its own editable Patterns.'),
  ('Master automation','Pattern automation lives with the Group Pattern. Song master automation is handled separately from those per-Pattern lanes.')])
@@ -410,6 +424,7 @@ def render_assets():
             selected=[c for c in cases() if not c[0].startswith(('Notice /','SHIFT /','Group mute /','BLE /','Projects / EMPTY','Projects / LONG','Projects / BUSY','Automation /'))]
             selected=[c for c in selected if not c[0].startswith(('Compatibility /','Input / scope 0')) and not (c[2].get('capture_source')=='INTERNAL' and c[2].get('capture_section')==1)]
             selected += [('Grid / '+label,'OPTIONS',dict(grid_tab=tab)) for tab,label in ((0,'QUANT'),(1,'SWING'),(2,'STEP'))]
+            selected += [('Display / Plus','COLOR SCHEME',{})]
             selected += [('System / CPU cores','SYSTEM',dict(system_index=1,cpu_core_example=True))]
             selected += [('System / CPU','SYSTEM',dict(system_index=1)),('System / Storage 3','SYSTEM',dict(storage_bank=3)),('System / Storage 4','SYSTEM',dict(storage_bank=4))]
             selected += [('Tutorial / Custom chords','PAD CONFIG',dict(keyboard_enabled=True,pad_page=0,custom_chords=True)),('Tutorial / Chord edit','PAD CONFIG',dict(keyboard_enabled=True,pad_page=2,custom_chords=True)),('Tutorial / Chord variations','PAD CONFIG',dict(keyboard_enabled=True,pad_page=1,custom_chords=True))]
@@ -528,10 +543,11 @@ class Manual:
         self.path=OUT/f'Machinista_{"Mikro_MK1" if device=="mikro" else device.upper()}_User_Manual_EN.pdf'
         self.c=canvas.Canvas(str(self.path),pagesize=(W,H),pageCompression=1)
         self.c.setTitle('Machinista - '+self.name+' User Manual')
-        self.c.setAuthor('Machinista project');self.c.setSubject('English workflow and display reference | 0.1.0-beta.19 | Fokus V2')
+        self.c.setAuthor('Machinista project');self.c.setSubject('English workflow and display reference | 0.1.0-beta.22 | Fokus V2')
         self.page=0;self.links=[];self.overflow=[];self.atlas=[];self.chapter_pages={};self.atlas_start=None;self.flow_title=""
         seen=set()
         for item in catalog:
+            if device!='mk3' and item['page']=='COLOR SCHEME':continue
             if device=='mikro' and item['page'] in ('CONTRAST L','CONTRAST R'):continue
             if device!='mikro' and item['page'] in ('CONTRAST','PARAM NAV','SAMPLING NAV'):continue
             h=item['hashes'][device]
@@ -552,7 +568,7 @@ class Manual:
         c.drawString(M+36,H-36,'MACHINISTA / '+self.name.upper())
         c.setFont('Manual',8);c.drawRightString(W-M,H-36,section.upper())
         c.setStrokeColor(LINE);c.line(M,43,W-M,43)
-        c.setFillColor(MUTED);c.setFont('Manual',8);c.drawString(M,29,'User Manual  |  0.1.0-beta.19  |  English')
+        c.setFillColor(MUTED);c.setFont('Manual',8);c.drawString(M,29,'User Manual  |  0.1.0-beta.22  |  English')
         c.drawRightString(W-M,29,str(self.page))
         if key:c.bookmarkPage(key);c.addOutlineEntry(title,key,0,False)
         self.y=self.text(escape(title),M,H-62,style=ParagraphStyle('title',parent=STYLE,fontName='ManualBold',fontSize=23,leading=27,spaceAfter=13))
@@ -599,7 +615,7 @@ class Manual:
         width=CW if self.device!='mikro' else 300;height=width*(272/976 if self.device=='mk3' else 64/528 if self.device!='mikro' else .5)
         c.drawImage(item['paths'][self.device],M,H-320-height,width,height)
         c.setFillColor(HexColor('#b8d2d6'));c.setFont('Manual',11)
-        for i,line in enumerate(['Play. Record. Slice. Sequence. Arrange.','English edition','Machinista 0.1.0-beta.19 / Fokus V2','8 November 2026']):c.drawString(M,160-i*22,line)
+        for i,line in enumerate(['Play. Record. Slice. Sequence. Arrange.','English edition','Machinista 0.1.0-beta.22 / Fokus V2','20 November 2026']):c.drawString(M,160-i*22,line)
         c.showPage()
 
     def contents(self):
@@ -707,7 +723,7 @@ class Manual:
         self.flow_title=f'{i+1:02}  '+ch['title']
         self.begin(self.flow_title,'Workflow / reference')
         self.y=self.text(escape(choose(ch['intro'],self.device)),M,self.y)
-        for label in ch.get('figures',[]):
+        for label in ch.get('figures_by_device',{}).get(self.device,ch.get('figures',[])):
             item=next(x for x in self.catalog if x['label']==label)
             self.y=self.shot(item,self.y)
         images=ch.get('images',[])
@@ -743,6 +759,7 @@ class Manual:
         hash_page={item['hashes'][self.device]:i//per for i,item in enumerate(self.atlas)}
         for item in self.catalog:
             h=item['hashes'][self.device]
+            if self.device!='mk3' and item['page']=='COLOR SCHEME':continue
             if self.device=='mikro' and item['page'] in ('CONTRAST L','CONTRAST R'):continue
             if self.device!='mikro' and item['page'] in ('CONTRAST','PARAM NAV','SAMPLING NAV'):continue
             if h in hash_page:bypage.setdefault(item['page'],hash_page[h])

@@ -30,7 +30,7 @@ def choice_binding(surface,field):
         return isinstance(default,(str,bool)) or key=='polyphony'
     if 'channel_field' in attrs:
         key=a.channel_fields()[attrs['channel_field']]
-        return key.endswith('dest') or key in ('aux1_pre','aux2_pre','midi_send','midi_target','channel')
+        return key.endswith('dest') or key in ('aux1_pre','aux2_pre','midi_send','midi_target','channel','midi_program_recall')
     if 'input_field' in attrs:return attrs['input_field']==0
     if 'groove_field' in attrs:return attrs['groove_field'] in (1,2)
     if 'capture_field' in attrs:return a.capture_fields()[attrs['capture_field']]!='threshold'

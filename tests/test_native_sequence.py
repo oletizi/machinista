@@ -1,3 +1,4 @@
+from unittest.mock import Mock
 import array
 from collections import OrderedDict
 import json
@@ -104,6 +105,33 @@ class NativeSequenceTests(unittest.TestCase):
         a.actions=[];n.update(a,audio,None,10,deadline)
         self.assertTrue(any(c.startswith('sequence_seek 480.000000000 ') for c in commands))
         self.assertEqual(a.project['scene_lengths'][str(a.scene)],16)
+
+    def test_scene_boundary_keeps_transport_with_retrigger_off(self):
+        app = self.a
+        audio = type('Audio', (), {'command': Mock()})()
+        sequence = NativeSequence()
+        app.project['scenes'][1] = list(app.project['scenes'][0])
+        app.project['scenes'][2] = list(app.project['scenes'][0])
+        app.project['scene_lengths']['0'] = 16
+        app.project['scene_lengths']['1'] = 12
+        app.settings.update(perform_grid='SCENE', scene_retrigger='OFF')
+        app.playing = True
+        app.step, app.clock_phase = 15, 383
+        sequence.update(app, audio, None, 1, 1)
+        audio.command.reset_mock()
+
+        app.select_scene(1)
+        app.clock_tick(1)
+        sequence.update(app, audio, None, 1, 1)
+        self.assertEqual((app.scene, app.step, app.clock_phase), (1, 16, 384))
+        self.assertFalse(any(call.args[0].startswith('sequence_seek') for call in audio.command.call_args_list))
+
+        app.select_scene(2)
+        for _ in range(12 * 24 - 1):
+            app.clock_tick(1)
+        self.assertEqual(app.scene, 1)
+        app.clock_tick(1)
+        self.assertEqual((app.scene, app.step, app.clock_phase), (2, 28, 672))
 
     def test_controller_rebuilds_only_changed_plans_and_rejects_stale_clock(self):
         a=self.a;commands=[];audio=type('Audio',(),{'command':commands.append})();n=NativeSequence()

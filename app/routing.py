@@ -7,7 +7,7 @@ CHANNELS=('INPUT','OUTPUT','GROOVE','MACRO')
 
 
 def route_defaults(target):
-    r={'dest':'PARENT','pan':0,'aux1_dest':'NONE','aux1_level':0,'aux1_pre':False,'aux2_dest':'NONE','aux2_level':0,'aux2_pre':False,'midi_send':False,'midi_target':'NONE','input':'NONE','input_gain':100}
+    r={'dest':'PARENT','pan':0,'aux1_dest':'NONE','aux1_level':0,'aux1_pre':False,'aux2_dest':'NONE','aux2_level':0,'aux2_pre':False,'midi_send':False,'midi_target':'NONE','midi_program':0,'midi_program_recall':False,'input':'NONE','input_gain':100}
     r.update(target.get('routing',{}));return r
 
 
@@ -30,7 +30,9 @@ def build_graph(project):
         r=route_defaults(target);edges=[]
         for key,lo,hi in (('pan',-100,100),('aux1_level',0,100),('aux2_level',0,100),('input_gain',0,200)):
             if not isinstance(r[key],(int,float)) or not lo<=r[key]<=hi:raise ValueError('invalid routing level')
-        if any(type(r[key]) is not bool for key in ('aux1_pre','aux2_pre','midi_send')) or r['input'] not in ('NONE','EXT STEREO','EXT LEFT','EXT RIGHT') and port(r['input'],'IN') is None:raise ValueError('invalid routing switch')
+        if type(r['midi_program']) is not int or not 0<=r['midi_program']<=128:
+            raise ValueError('invalid MIDI program')
+        if any(type(r[key]) is not bool for key in ('aux1_pre','aux2_pre','midi_send','midi_program_recall')) or r['input'] not in ('NONE','EXT STEREO','EXT LEFT','EXT RIGHT') and port(r['input'],'IN') is None:raise ValueError('invalid routing switch')
         for field in ('dest','aux1_dest','aux2_dest'):
             dst=destination(r[field],bus)
             if dst==bus or dst>=0 and dst not in targets:raise ValueError('routing cycle or unknown bus')
@@ -75,7 +77,19 @@ class Routing:
         if self.channel_page==0:return ('gain','pan','dest')
         if self.channel_page==1:return ('aux1_dest','aux1_level','aux1_pre')
         if self.channel_page==2:return ('aux2_dest','aux2_level','aux2_pre')
-        return ('midi_target','midi_send','note','channel') if self.control_level==2 else ('gain','pan','dest')
+        return ('midi_target','midi_send','note','channel','midi_program','midi_program_recall') if self.control_level==2 else ('gain','pan','dest')
+
+    def external_midi_page(self):
+        return self.page in ('PAD','CHANNEL') and self.control_level==2 and self.channel_page==3
+
+    def send_midi_program(self):
+        from app.midi_programs import sound_program
+        program=sound_program(self.plugin_target())
+        if program is None:
+            self.message='SET EXT MIDI AND PROGRAM'
+            return
+        self.actions.append(('midi_program',(self.midi_program_project,self.settings['midi_out'],program)))
+
     def routing_button(self,name,pressed):
         if not pressed:return False
         if self.page=='INPUT' and name in ('NAV LEFT','NAV RIGHT'):
@@ -90,6 +104,9 @@ class Routing:
                 self.remember();self.plugin_target().setdefault('macros',{})[str(self.macro_index)]=dict(choices[self.macro_choice],value=0)
             self.page='MACRO';return True
         if self.page not in ('PAD','CHANNEL'):return False
+        if self.external_midi_page() and name=='ENTER' and self.channel_fields()[self.channel_field]=='midi_program':
+            self.send_midi_program()
+            return True
         if name in ('NAV LEFT','NAV RIGHT'):
             delta=-1 if name=='NAV LEFT' else 1
             if 'NAV' in self.held_buttons:self.channel_page=max(0,min(3 if self.control_level==2 else 2,self.channel_page+delta));self.channel_field=0
@@ -125,7 +142,8 @@ class Routing:
             choices=channel_choices(plugin,part);index=choices.index(target['channel']);value=choices[max(0,min(len(choices)-1,index+delta))]
             target['channel']=value;values[f'p{part+1}_channel']=value;self.actions.append(('plugins',(bus,copy.deepcopy(self.project['groups'][bus-GROUP_BASE]['plugins']))))
         elif key in ('gain','note','channel'):target[key]=max(1 if key=='channel' else 0,min(16 if key=='channel' else 127 if key=='note' else 100,target.get(key,100 if key=='gain' else 36 if key=='note' else 1)+delta))
-        elif key in ('aux1_pre','aux2_pre','midi_send'):r[key]=delta>0
+        elif key in ('aux1_pre','aux2_pre','midi_send','midi_program_recall'):r[key]=delta>0
+        elif key=='midi_program':r[key]=max(0,min(128,r.get(key,0)+delta))
         elif key=='midi_target':
             from app.virtualjv_multi import rack
             choices=('NONE',)+tuple(f'GROUP {i}' for i,g in enumerate(self.project['groups']) if rack(g))

@@ -74,6 +74,7 @@ def build(device, language, chapters, catalog):
     choose = lambda value: escape(base.choose(value, device))
     resolver = object.__new__(base.Manual)
     resolver.catalog = catalog
+    resolver.device = device
     def figure(item):
         return f'<figure class="{"micro" if device == "mikro" else "wide"}"><img class="display" src="{asset(item["paths"][device])}" alt="{escape(item["label"], quote=True)}" loading="lazy"><figcaption>{escape(item["label"])}</figcaption></figure>'
     def prose(ch):
@@ -103,7 +104,7 @@ def build(device, language, chapters, catalog):
             text += figure(resolver.workflow_figure(ch.get('source_title',ch['title']), name))
         for sup in ch.get('supplements', []):
             text += f'<h3>{escape(sup["title"])}</h3>' + prose(sup)
-            for label in sup.get('figures', []):
+            for label in sup.get('figures_by_device',{}).get(device,sup.get('figures', [])):
                 text += figure(next(x for x in catalog if x['label'] == label))
             for image in sup.get('images', []):
                 text += f'<figure><img src="{asset(base.ROOT / "assets/manual-web" / (image + ".png"))}" alt="WebUI: {escape(image)}" loading="lazy"><figcaption>WebUI · {escape(image)}</figcaption></figure>'
@@ -111,6 +112,7 @@ def build(device, language, chapters, catalog):
     text += f'<section id="screens"><h2>{atlas_title}</h2>'
     seen = set(); count = 0
     for item in catalog:
+        if device != 'mk3' and item['page'] == 'COLOR SCHEME':continue
         if device == 'mikro' and item['page'] in ('CONTRAST L','CONTRAST R'):continue
         if device != 'mikro' and item['page'] in ('CONTRAST','PARAM NAV','SAMPLING NAV'):continue
         digest = item['hashes'][device]
@@ -122,8 +124,8 @@ def build(device, language, chapters, catalog):
     text += '</section>'
     alternate = 'en' if de else 'de'
     filename = 'Mikro_MK1' if device == 'mikro' else device.upper()
-    pdf = f'https://github.com/photogeen/machinista/releases/download/v0.1.0-beta.19/Machinista_{filename}_User_Manual_{language.upper()}.pdf'
-    body = f'<a class="skip" href="#content">{"Zum Inhalt" if de else "Skip to content"}</a><header id="top"><a href="index.html">Machinista · {"Alle Handbücher" if de else "All manuals"}</a><h1>{escape(title)}</h1><p><a href="{device}-{alternate}.html" lang="{alternate}">{"English" if de else "Deutsch"}</a> · <a href="{pdf}">PDF</a> · <a href="https://github.com/photogeen/machinista">GitHub</a></p><p>{"Englische Menü- und Tastennamen bleiben unverändert." if de else "Illustrated workflows, WebUI instructions and complete display reference."}</p></header><main class="layout">{nav}<article id="content">{text}</article></main><footer>Machinista · 8 November 2026 · <a href="index.html">{contents}</a></footer>'
+    pdf = f'https://github.com/photogeen/machinista/releases/download/v0.1.0-beta.22/Machinista_{filename}_User_Manual_{language.upper()}.pdf'
+    body = f'<a class="skip" href="#content">{"Zum Inhalt" if de else "Skip to content"}</a><header id="top"><a href="index.html">Machinista · {"Alle Handbücher" if de else "All manuals"}</a><h1>{escape(title)}</h1><p><a href="{device}-{alternate}.html" lang="{alternate}">{"English" if de else "Deutsch"}</a> · <a href="{pdf}">PDF</a> · <a href="https://github.com/photogeen/machinista">GitHub</a></p><p>{"Englische Menü- und Tastennamen bleiben unverändert." if de else "Illustrated workflows, WebUI instructions and complete display reference."}</p></header><main class="layout">{nav}<article id="content">{text}</article></main><footer>Machinista · 20 November 2026 · <a href="index.html">{contents}</a></footer>'
     (DEST / f'{device}-{language}.html').write_text(document(title,language,body))
     return {'controller':device,'language':language,'chapters':len(chapters),'screens':count}
 

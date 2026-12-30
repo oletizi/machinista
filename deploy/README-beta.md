@@ -1,14 +1,14 @@
-# Machinista 0.1.0-beta.13 — Pi 4 / Pi 5
+# Machinista Beta — Pi 4 / Pi 5
 
 ## First installation
 
-Download `machinista-0.1.0-beta.13-pi4-pi5.img.xz` and `SHA256SUMS` from this
-release. Verify the checksum, then write the compressed image with Raspberry Pi
+Download the Pi 4/Pi 5 image and its SHA-256 checksum. Verify the checksum,
+then write the compressed image with Raspberry Pi
 Imager (Use custom). Use a spare SD card of 8 GB or larger and complete write
 verification. Writing an image erases the selected card. Retain the image's
 prepared user/network configuration rather than applying Imager customizations.
 
-On first boot allow two minutes for card expansion and a possible restart.
+On first boot allow a few minutes for storage preparation.
 With no router connection, join `Machinista-XXXX` (last four Wi-Fi MAC hex digits),
 password `machinista`, then open http://10.42.0.1:8080. Set up your router in Wi-Fi;
 rejoin that network and open http://machinista.local:8080. Ethernet also works.
@@ -16,6 +16,27 @@ rejoin that network and open http://machinista.local:8080. Ethernet also works.
 The system account is `machinista`, initial password `machinista`. SSH is initially
 disabled and can be enabled in System/WebUI. Shut down through System > Power
 or the WebUI before unplugging power. The WebUI has no login; use a trusted LAN.
+
+## Access the SD card on a computer
+
+The Pi 4/Pi 5 image creates an exFAT volume named **MACHINISTA** in the free
+space after the Linux system partition on its first boot. Start the Pi once,
+wait for Machinista to become available, and shut down before removing the SD
+card. macOS and Windows can then open **MACHINISTA** alongside the boot volume.
+
+- **Samples** contains the SD library. Copy audio files into `Samples/Library`.
+- **Sample Kits** contains complete Machinista kits and expansion folders,
+  including their samples, previews and artwork. Copy the whole kit or expansion
+  folder to keep its metadata and assets together. Use the WebUI to convert
+  native Maschine or MPC expansions before copying them as Machinista kits.
+- **Projects** contains the project files and their associated assets. Back up
+  the whole folder, along with **Samples** for projects that use the library.
+- **Exports** contains the folders written with **SD CARD** as the export destination.
+
+To move from an older image, back up your projects, sample library and sample
+kits before flashing, then restore them into the corresponding folders on
+**MACHINISTA**. On the old Linux partition the kits are in
+`/home/machinista/Machinista/presets/Groups`.
 
 ## Included
 
