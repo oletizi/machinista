@@ -22,7 +22,9 @@ def expand_root():
 
 def main():
     state=Path('/var/lib/machinista');state.mkdir(mode=0o755,exist_ok=True)
+    shared_sd=Path('/etc/systemd/system/machinista-sd-data.service').exists()
     if (state/'initialized').exists():
+        if shared_sd:return
         source=subprocess.check_output(['findmnt','-n','-o','SOURCE','/'],text=True).strip()
         subprocess.run(['resize2fs',source],check=False,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         return
@@ -33,7 +35,8 @@ def main():
     for folder in ('Kicks','Snares','Hi-Hats','Loops'):(root/'samples/Library'/folder).mkdir(parents=True,exist_ok=True)
     run('chown','-R','machinista:machinista',str(root/'samples'),str(root/'projects'),str(root/'config'))
     reboot=False
-    try:reboot=expand_root()
+    try:
+        if not shared_sd:reboot=expand_root()
     except (OSError,ValueError,subprocess.CalledProcessError):print('Automatic SD expansion requires a manual check.',flush=True)
     (state/'initialized').write_text('Machinista beta 0.1.0-beta.6\n')
     if reboot:run('systemctl','--no-block','reboot')

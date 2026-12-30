@@ -23,9 +23,10 @@ def control_state(app):
     if page in ('PAD','CHANNEL'):
         from app.routing import route_defaults
         target=app.plugin_target();r=route_defaults(target);fields=app.channel_fields();key=fields[app.channel_field]
-        state.update(heading='OUTPUT',caption=f'{app.channel_field+1}/{len(fields)}: '+({'gain':'LEVEL','midi_target':'INTERNAL TO','midi_send':'EXT MIDI'}.get(key,key.upper().replace('_',' '))),
+        state.update(heading='OUTPUT',caption=f'{app.channel_field+1}/{len(fields)}: '+({'gain':'LEVEL','midi_target':'INTERNAL TO','midi_send':'EXT MIDI','midi_program':'PROGRAM','midi_program_recall':'RECALL ON LOAD'}.get(key,key.upper().replace('_',' '))),
                      value=formatted(target.get(key,100 if key=='gain' else 0) if key in ('gain','note','channel') else r[key],key))
         state['section']=('AUDIO','AUX 1','AUX 2','MIDI')[app.channel_page]
+        if key=='midi_program' and not state['message']:state['message']='PRESS ENCODER TO SEND'
     elif page=='INPUT':
         from app.routing import route_defaults
         r=route_defaults(app.plugin_target())

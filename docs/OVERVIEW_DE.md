@@ -57,7 +57,7 @@ auch ein Computer, aber beim Spielen brauchst du daneben keinen Laptop oder Moni
 
 ## Was brauche ich?
 
-Einen Raspberry Pi 4 oder 5 mit Netzteil, eine SD-Karte mit mindestens 8 GB,
+Einen Raspberry Pi 4 oder 5 mit Netzteil, eine SD-Karte mit mindestens 16 GB,
 einen unterstützten Controller und ein unterstütztes Audiogerät für Kopfhörer
 oder Lautsprecher. Ein Computer wird zum Vorbereiten der SD-Karte gebraucht.
 Das Image ist eine fertig vorbereitete Systemdatei. Du musst nichts programmieren

@@ -97,14 +97,15 @@ class CursorTests(unittest.TestCase):
             self.press('MASTER LEFT');self.assertEqual((self.a.page,self.s.cursor_cell()),('INPUT',1))
     def test_empty_endpoint_matches_page_buttons_and_can_be_left(self):
         with self.blank(('GROOVE',0),('MACRO',0)):
-            self.a.page='CHANNEL';self.a.channel_page=3;self.s.cursors[self.s.cursor_key()]=3
+            self.a.page='CHANNEL';self.a.channel_page=3;last=self.s.populated()[-1]
+            self.s.cursors[self.s.cursor_key()]=last
             self.press('MASTER RIGHT')
             b=Application(self.tmp.name);b.control_level=2;b.page='CHANNEL';b.channel_page=3
             t=Mk3Surface(b,ControllerInputs(b));t.change_page(1);t.change_page(1)
             keys=('page','channel_page','parameter_kind','parameter_choice','channel_field','groove_field','macro_index','control_views')
             self.assertEqual({k:getattr(self.a,k) for k in keys},{k:getattr(b,k) for k in keys})
             self.assertIsNone(self.s.cursor_cell())
-            self.press('MASTER LEFT');self.assertEqual(self.view(),('CHANNEL',3,3))
+            self.press('MASTER LEFT');self.assertEqual(self.view(),('CHANNEL',3,last))
     def test_shift_left_right_keeps_old_behaviour(self):
         from app.plus_session import PlusSurface
         for page,channel_page,knob in (('CHANNEL',0,1),('CHANNEL',0,4),('CHANNEL',3,4)):

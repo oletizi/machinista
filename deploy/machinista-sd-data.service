@@ -1,0 +1,11 @@
+[Unit]
+Description=Machinista shared SD library
+Requires=machinista-firstboot.service
+After=machinista-firstboot.service local-fs.target
+Before=machinista.service machinista-web.service machinista-updater.service smbd.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/lib/machinista/sd_data.py
+RemainAfterExit=yes
+TimeoutStartSec=5min

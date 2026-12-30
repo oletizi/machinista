@@ -38,6 +38,12 @@ Select the MK3 under Settings → Audio → Interface. It exposes two input chan
 
 The DIN MIDI input and output appear as **Maschine MK3 MIDI 1** under MIDI input/output settings. USB audio and MIDI stay attached to their Linux drivers; the display transport claims only USB interface 5.
 
+### External synth programs
+
+Select the connected port in **Settings → MIDI Out**. On the controller, open **Channel → Sound** and page right to **MIDI**. Enable **EXT MIDI**, set **Channel** to match the synth, and choose a **Program** from 001 to 128. Press **Send** to switch the synth now. Turn on **Recall on Load** and save the project to send that program when the project opens and the MIDI output is available. The program itself is stored on the synth. Program 001 sends MIDI value 0.
+
+Each receiving MIDI channel can recall one program. If Sounds request different programs on the same channel, automatic recall skips that channel and shows a conflict. For a Korg monologue, enable **MIDI Rx Prog Chg** under **Global 5** and use programs 001–100.
+
 ## Verification
 
 The attached MK3 passed all 101 calibration steps: buttons/LEDs, encoders, touch sensors, pads, RGB and the Smart Strip. Local and ARM tests cover framing, RGB565 colors, pad order, releases/retriggers, encoder wrap, device preferences and shared surface regressions. A separate ALSA test opened four playback channels and two capture channels at 48 kHz with no reported errors; the MIDI port opened in both directions. Physical audio listening, DIN cable transmission, live performance load, pedal behavior and extended workflow acceptance remain hardware checks, not automated-test guarantees.
@@ -116,6 +122,6 @@ These bindings also apply to Maschine+ in controller mode.
 
 ## Display color presets
 
-Open SETTINGS > SYSTEM > DISPLAY > COLOR SCHEME. Turn encoder 1 or the 4D encoder to choose Current, Furnace, Polar, Voltage, Amber or Daylight. The choice is saved automatically for this controller; MK3 and Maschine+ retain independent choices. RESET restores Current. Current keeps the existing palette; the remaining screen layouts and encoder assignments are unchanged. Group and pad LED identities remain unchanged.
+Open SETTINGS > SYSTEM > DISPLAY > COLOR SCHEME. Turn encoder 1 or the 4D encoder to choose Plus, Classic, Furnace, Polar, Voltage, Amber or Daylight. Plus uses colors sampled from the Maschine+ screens, including neutral encoder fields. The choice is saved automatically for this controller; MK3 and Maschine+ retain independent choices. New installations and RESET use Plus. Classic is the former Current palette. Existing saved selections retain their appearance. The group and pad LED colors follow the A–H order orange, red, yellow, green, turquoise, blue, violet, and pink, matching MK2. The displays use the same group color order across all schemes. Sample waveforms use the selected group color and show the playback position in white.
 
 The mixer uses continuous stereo meters in each group's color, peak-hold markers, red clipping warnings and a fader indicator reflecting the actual channel gain. Its eight encoder strips remain aligned across both displays; LEVEL, PAN, ROUTE, mute/solo and peak reset keep their existing behavior.

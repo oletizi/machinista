@@ -1,5 +1,6 @@
 """Saved project transfer, isolated from the running sequencer and audio engine."""
 from contextlib import contextmanager
+import errno
 from pathlib import Path,PurePosixPath
 import copy
 import io
@@ -16,6 +17,24 @@ MAX_JSON=8*1024**2
 MAX_PACKAGE=1024**3
 RESERVE=256*1024**2
 PROJECT=re.compile(r'PROJECT-[0-9]{4}\.json$')
+
+
+def publish_project(source, target):
+    try:
+        os.link(source, target)
+    except OSError as error:
+        if error.errno not in (errno.EPERM, errno.EOPNOTSUPP, errno.ENOSYS):
+            raise
+        from app.web_files import rename_exclusive
+        source_fd = os.open(source.parent, os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            target_fd = os.open(target.parent, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                rename_exclusive(source_fd, source.name, target_fd, target.name)
+            finally:
+                os.close(target_fd)
+        finally:
+            os.close(source_fd)
 
 
 def parts(value):
@@ -79,7 +98,8 @@ class Projects:
         if not isinstance(value,dict) or value.get('confirmed') is not True:raise ValueError('Confirm project deletion first.')
         if not self.library.upload_lock.acquire(blocking=False):raise BlockingIOError('Another transfer is in progress.')
         try:
-            socket=self.library.root/'samples/.sound-control.sock'
+            from app.sound_runtime import control_socket
+            socket=control_socket(self.library.root)
             if socket.exists():
                 from app.sound_runtime import request
                 context=request(self.library.root,'status')
@@ -198,12 +218,12 @@ class Projects:
                         for obj,key in references:obj[key]=str(destination/Path(obj[key]).relative_to(assets))
                     from app.assets import relative_assets
                     # High slots avoid colliding with ordinary controller New
-                    # allocations. Exclusive link publication never replaces a slot.
+                    # allocations. Exclusive publication never replaces a slot.
                     for number in range(9999,0,-1):
                         identity=f'PROJECT-{number:04}';project['file_id']=identity
                         data=relative_assets(project,self.folder);temporary=work/'project.json';temporary.write_text(json.dumps(data,indent=2)+'\n')
                         with temporary.open('rb') as f:os.fsync(f.fileno())
-                        try:os.link(temporary,self.folder/(identity+'.json'))
+                        try:publish_project(temporary,self.folder/(identity+'.json'))
                         except FileExistsError:continue
                         published=identity+'.json';break
                     if published is None:raise ValueError('All project slots are occupied.')

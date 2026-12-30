@@ -246,8 +246,8 @@ class Mk2Surface:
                 if label:field(col,label,value,_auto=base+col)
             return tuple(result)
         if a.page=='COLOR SCHEME' and self.source in ('mk3','plus'):
-            from app.mk3_theme import LABELS
-            field(0,'PRESET',LABELS[a.settings['controllers'][self.source].get('color_scheme','current')],_controller_key='color_scheme')
+            from app.mk3_theme import LABELS,DEFAULT_SCHEME
+            field(0,'PRESET',LABELS[a.settings['controllers'][self.source].get('color_scheme',DEFAULT_SCHEME)],_controller_key='color_scheme')
             return tuple(result)
         if a.page=='CONTROLLER PROFILE' and self.source=='mk3':
             field(0,'PROFILE',self.active_profile().name if hasattr(self,'active_profile') else 'Original',_controller_key='profile')
@@ -294,7 +294,7 @@ class Mk2Surface:
             fields=a.channel_fields()
             order=('dest',None,'gain','pan') if a.channel_page==0 else fields
             for column,key in enumerate(order):
-                if key in fields:field(column,{'gain':'LEVEL','dest':'DEST.','midi_target':'INTERNAL TO','midi_send':'EXT MIDI'}.get(key,key.replace('_',' ')),formatted(target.get(key,100 if key=='gain' else 0) if key in ('gain','note','channel') else r[key],key),channel_field=fields.index(key))
+                if key in fields:field(column,{'gain':'LEVEL','dest':'DEST.','midi_target':'INTERNAL TO','midi_send':'EXT MIDI','midi_program':'PROGRAM','midi_program_recall':'RECALL ON LOAD'}.get(key,key.replace('_',' ')),formatted(target.get(key,100 if key=='gain' else 0) if key in ('gain','note','channel') else r[key],key),channel_field=fields.index(key))
         elif a.page=='INPUT':
             from app.routing import route_defaults
             r=route_defaults(a.plugin_target());field(0,'SOURCE',r['input'],input_field=0);field(1,'GAIN',formatted(r['input_gain'],'input_gain'),input_field=1)
@@ -705,7 +705,7 @@ class Mk2Surface:
         if p=='MACRO' and a.shift:return ('','ASSIGN','CLEAR','','CHANNEL','PLUG-IN','<','>')
         if p=='PLUGIN' and a.shift:return ('COPY','PASTE','MOVE','','BYPASS','BROWSE','REMOVE','')
         if p=='PLUGIN' and (a.plugin_selected() or {}).get('uri') in ('urn:machinista:ports:virtualjv','urn:machinista:ports:virtualjv-multi'):return ('MASTER','GROUP','SOUND','RESET PG','CHANNEL','PLUG-IN','<',self.chain_right_label())
-        if p in CONTROL_PAGES:return ('MASTER','GROUP','SOUND','AUDIO' if p=='SAMPLER' else '', 'CHANNEL','PLUG-IN','<',self.chain_right_label() if p in ('SAMPLER','PLUGIN') else '>')
+        if p in CONTROL_PAGES:return ('MASTER','GROUP','SOUND','AUDIO' if p=='SAMPLER' else 'SEND' if a.external_midi_page() else '', 'CHANNEL','PLUG-IN','<',self.chain_right_label() if p in ('SAMPLER','PLUGIN') else '>')
         if p in ('SAMPLING','SAMPLE EDIT','CHOP','ZONE','STRETCH','SLICE TARGET'):
             if p=='SLICE TARGET':return ('','','BANK-','BANK+','SINGLE','','CANCEL','APPLY')
             if p=='SAMPLING' and a.shift:return ('RECORD','EDIT','SLICE','ZONE','BOUNCE','AUDIO','','DELETE')
@@ -838,7 +838,8 @@ class Mk2Surface:
             return
         if p=='PLUGIN' and index==3 and a.virtualjv_reset(True):return
         if p in CONTROL_PAGES:
-            if p=='SAMPLER' and index==3:a.audio_loop_setup()
+            if index==3 and a.external_midi_page():a.send_midi_program()
+            elif p=='SAMPLER' and index==3:a.audio_loop_setup()
             elif index<3:self.scope(index)
             elif index in (4,5):self.property('CHNL' if index==4 else 'PLUG-IN')
             elif index in (6,7):

@@ -25,6 +25,19 @@ class AutomationGrooveTests(unittest.TestCase):
     def test_scene_perform_grid_and_retrigger(self):
         a=self.a;a.settings['perform_grid']='1/4';a.settings['scene_retrigger']='ON';a.playing=True;a.step=2;a.clock_phase=94;a.select_scene(1)
         a.clock_tick(0);self.assertEqual(a.scene,0);a.clock_tick(.1);self.assertEqual((a.scene,a.step,a.clock_phase),(1,0,0))
+    def test_default_scene_switch_keeps_shared_pattern_at_the_current_beat(self):
+        app=self.a
+        self.assertEqual(app.settings['scene_retrigger'],'OFF')
+        app.project['scenes'][1]=list(app.project['scenes'][0])
+        app.put_event((0,0),dict(note=36,velocity=90,probability=100,length=24))
+        app.put_event((0,96),dict(note=36,velocity=100,probability=100,length=24))
+        app.settings['perform_grid']='1/4'
+        app.playing=True;app.step=3;app.clock_phase=95
+        app.select_scene(1)
+        app.actions.clear()
+        app.clock_tick(1)
+        self.assertEqual((app.scene,app.clock_phase),(1,96))
+        self.assertEqual([value for action,value in app.actions if action=='event_hit'],[(0,0,100,36)])
     def test_transport_uses_step_and_arrange_grid_without_discarding_substep(self):
         a=self.a;a.double_pattern();a.clock_phase=5;a.step=0;a.settings['arrange_grid']='1/4';a.seek_transport('TRANSPORT RIGHT');self.assertEqual(a.clock_phase,101)
         a.shift=True;a.timing()['grid']='1/32';a.seek_transport('TRANSPORT RIGHT');self.assertEqual(a.clock_phase,113)
